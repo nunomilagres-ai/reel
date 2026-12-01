@@ -1,0 +1,14 @@
+name                   = "reel"
+pages_build_output_dir = "dist"
+compatibility_date     = "2024-09-23"
+
+# Criar a base com:  npx wrangler d1 create reel-db
+# e colar aqui o database_id que o comando devolve. As tabelas criam-se sozinhas
+# no primeiro pedido (ver functions/_lib/db.js).
+[[d1_databases]]
+binding       = "DB"
+database_name = "reel-db"
+database_id   = "COLAR-AQUI-O-ID-DA-BASE-D1"
+
+[vars]
+APP_URL = "https://reel.bynuno.com"

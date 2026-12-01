@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design system byNuno — ver CLAUDE.md.
+   :root tem os valores ESCUROS (o omisso); o bloco de baixo sobrepõe os claros
+   quando o sistema do utilizador os prefere, e sempre ao imprimir. */
+:root {
+  --bg: #0B0C0E;
+  --surface: #17181C;
+  --surface-2: #1D1F24;
+  --border: #2A2C32;
+  --text: #F1F1EF;
+  --text-2: #A6A8AE;
+  --text-3: #6C6E76;
+  --accent: #7098EE;
+  --accent-solid: #2E5FCB;
+  --accent-solid-hover: #3A6CD8;
+  --on-accent: #FFFFFF;
+  --accent-soft: #1C2740;
+  --accent-ink: #C6D6FA;
+  --overlay: rgba(0, 0, 0, 0.5);
+  --shadow: rgba(0, 0, 0, 0.3);
+  --bg-blur: rgba(11, 12, 14, 0.9);
+
+  /* Famílias semânticas: tokens separados porque o Tailwind não aplica
+     opacidade sobre var(). */
+  --ok: #52C285;
+  --ok-soft: rgba(82, 194, 133, 0.12);
+  --ok-line: rgba(82, 194, 133, 0.32);
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-line: rgba(248, 113, 113, 0.32);
+
+  /* Palco do leitor: preto nos DOIS temas, de propósito — é uma sala de
+     cinema, e um vídeo rodeado de branco cansa e muda a perceção da imagem.
+     Por isso estes tokens não são redefinidos no tema claro. */
+  --stage: #000000;
+  --stage-ink: #FFFFFF;
+  --stage-ink-2: rgba(255, 255, 255, 0.72);
+  --stage-scrim: rgba(0, 0, 0, 0.55);
+  --stage-btn: rgba(255, 255, 255, 0.12);
+  --stage-btn-hover: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-color-scheme: light), print {
+  :root {
+    --bg: #F5F7FB;
+    --surface: #FFFFFF;
+    --surface-2: #EEF1F8;
+    --border: #E2E6EF;
+    --text: #131A2A;
+    --text-2: #4B5567;
+    --text-3: #8A93A6;
+    --accent: #2E5FCB;
+    --accent-solid: #2E5FCB;
+    --accent-solid-hover: #244FB0;
+    --accent-soft: #EAF0FC;
+    --accent-ink: #1D3D87;
+    --overlay: rgba(19, 26, 42, 0.35);
+    --shadow: rgba(19, 26, 42, 0.08);
+    --bg-blur: rgba(245, 247, 251, 0.9);
+
+    --ok: #146C43;
+    --ok-soft: rgba(20, 108, 67, 0.08);
+    --ok-line: rgba(20, 108, 67, 0.22);
+    --danger: #DC2626;
+    --danger-soft: rgba(220, 38, 38, 0.08);
+    --danger-line: rgba(220, 38, 38, 0.22);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
