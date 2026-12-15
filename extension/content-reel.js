@@ -12,7 +12,7 @@
     if (d.type === 'ping') { toPage({ type: 'pong', version: VERSION }); return; }
     if (!['play', 'stop', 'close'].includes(d.type)) return;
     try {
-      chrome.runtime.sendMessage({ kind: d.type, url: d.url, playId: d.playId });
+      chrome.runtime.sendMessage({ kind: d.type, url: d.url, playId: d.playId, label: d.label });
     } catch {
       // A extensão foi atualizada com esta página aberta: é preciso recarregar.
       toPage({ type: 'state', playId: d.playId, state: 'reload' });

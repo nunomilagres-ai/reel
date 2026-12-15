@@ -79,6 +79,7 @@ export default function Player() {
   const bridge = useRef(null);
   const playIdRef = useRef(0);
   const advanceRef = useRef(() => {});
+  const backRef = useRef(() => {});
 
   // ── Carregar a coleção e montar a fila ────────────────────────────────────
   useEffect(() => {
@@ -119,7 +120,14 @@ export default function Player() {
   // Ponte com a extensão: ouve o estado da janela do X.
   useEffect(() => {
     const b = createBridge((ev) => {
-      if (ev.type !== 'state' || ev.playId !== playIdRef.current) return;
+      if (ev.playId !== playIdRef.current) return;
+      if (ev.type === 'command') {
+        eng.current.failures = 0;
+        if (ev.cmd === 'next') advanceRef.current();
+        else if (ev.cmd === 'prev') backRef.current();
+        return;
+      }
+      if (ev.type !== 'state') return;
       if (ev.state === 'ended') { eng.current.failures = 0; advanceRef.current(); return; }
       setExt(x => x && { ...x, phase: ev.state, duration: ev.duration ?? x.duration });
     });
@@ -211,7 +219,7 @@ export default function Player() {
       if (token !== e.goToken) return;
       if (!ready) { setExt({ i, phase: 'noext' }); return; }
       setExt({ i, phase: 'opening' });
-      bridge.current.play(e.queue[i].url, playId);
+      bridge.current.play(e.queue[i].url, playId, `${i + 1} de ${e.queue.length}`);
       preloadAfter(i);
       return;
     }
@@ -262,6 +270,7 @@ export default function Player() {
   const advance = useCallback(() => {
     const n = nextIndex(eng.current.pos);
     if (n === null) {
+      if (eng.current.extActive) { eng.current.extActive = false; playIdRef.current++; setExt(null); bridge.current?.close(); }
       setEnded(true);
       setPlaying(false);
       setControlsVisible(true);
@@ -281,6 +290,8 @@ export default function Player() {
     else if (el) el.currentTime = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goTo]);
+
+  backRef.current = back;
 
   // Arrancar quando a fila estiver pronta.
   useEffect(() => {
@@ -599,8 +610,8 @@ export default function Player() {
 const EXT_TEXT = {
   opening: ['A abrir a janela do X…', 'Fica atento à janela que se abriu.'],
   waiting: ['À espera do vídeo na janela do X', 'Se o X pedir login, inicia sessão (só é preciso uma vez). Se pedir para ver conteúdo sensível, carrega em "Ver".'],
-  playing: ['A tocar na janela do X', 'O Reel passa ao seguinte quando o vídeo acabar.'],
-  muted:   ['A tocar sem som', 'Carrega no ícone do som na janela do X. O browser não deixa ligar o som sozinho.'],
+  playing: ['A tocar na janela do X', 'O Reel passa ao seguinte quando o vídeo acabar. Usa o comando flutuante na janela do X para saltar.'],
+  muted:   ['A tocar sem som', 'Liga o som no comando flutuante da janela do X (ou carrega em M). O browser não deixa ligar o som sozinho.'],
   closed:  ['A janela do X foi fechada', 'Reabre-a para continuar, ou salta este vídeo.'],
   reload:  ['A extensão foi atualizada', 'Recarrega esta página (F5) e volta a reproduzir.'],
 };

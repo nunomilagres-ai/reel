@@ -19,6 +19,10 @@ Não apagues a pasta: o browser lê a extensão a partir dela.
 - No Reel, quando chega a uma publicação marcada com 🔒, o Reel pede à extensão
   para a abrir numa janela do X.
 - Na primeira vez, inicia sessão no X nessa janela. A sessão fica no teu browser.
+- A janela abre **maximizada**, com o vídeo a ocupar toda a área.
+- Um **comando flutuante do Reel** aparece por baixo do vídeo (some após 3 s sem mexer
+  no rato): anterior, pausa, seguinte, som e "voltar ao Reel". Atalhos: `P`, espaço,
+  `N`, `M`.
 - A extensão vê quando o vídeo acaba e avisa o Reel, que passa ao seguinte.
 
 ## O que a extensão faz e não faz

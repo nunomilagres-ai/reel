@@ -8,7 +8,8 @@
 // publicação e ouve o evento "o vídeo acabou". A sessão do X fica no browser.
 
 const POST_URL = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:[A-Za-z0-9_]{1,30}|i(?:\/web)?)\/status\/\d{5,25}(?:[/?#].*)?$/;
-const POPUP = { type: 'popup', width: 640, height: 880 };
+// Janela do X: maximizada, sem barras do browser.
+const POPUP = { type: 'popup', state: 'maximized' };
 
 // O serviço de fundo pode ser desligado pelo browser a qualquer momento, por
 // isso o estado vive em chrome.storage.session e não em variáveis.
@@ -18,6 +19,16 @@ const save = (s) => chrome.storage.session.set({ s });
 async function toReel(state, payload) {
   if (state.reelTabId == null) return;
   try { await chrome.tabs.sendMessage(state.reelTabId, { kind: 'to-reel', payload }); } catch { /* separador fechado */ }
+}
+
+// Trazer o separador do Reel para a frente (por cima da janela do X).
+async function focusReel(state) {
+  if (!(await tabExists(state.reelTabId))) return;
+  const tab = await chrome.tabs.get(state.reelTabId);
+  try {
+    await chrome.windows.update(tab.windowId, { focused: true });
+    await chrome.tabs.update(state.reelTabId, { active: true });
+  } catch { /* janela fechada */ }
 }
 
 async function tabExists(id) {
@@ -30,11 +41,12 @@ async function play(msg, sender) {
   const state = await load();
   state.reelTabId = sender.tab.id;
   state.playId = msg.playId;
+  state.label = String(msg.label || '').slice(0, 40);
 
   if (await tabExists(state.xTabId)) {
     const tab = await chrome.tabs.get(state.xTabId);
     await save(state);
-    await chrome.windows.update(tab.windowId, { focused: true });
+    await chrome.windows.update(tab.windowId, { focused: true, state: 'maximized' });
     if (tab.url && tab.url.split('#')[0] === msg.url.split('#')[0]) await chrome.tabs.reload(state.xTabId);
     else await chrome.tabs.update(state.xTabId, { url: msg.url, active: true });
   } else {
@@ -52,7 +64,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // Do Reel
     if (msg.kind === 'play' && sender.tab) return play(msg, sender);
     if (msg.kind === 'stop' && sender.tab?.id === state.reelTabId) {
-      state.playId = null; await save(state); return;
+      // O Reel voltou a um vídeo seu: a janela do X fica quieta, atrás.
+      state.playId = null; await save(state); await focusReel(state); return;
     }
     if (msg.kind === 'close' && sender.tab?.id === state.reelTabId) {
       if (await tabExists(state.xTabId)) {
@@ -65,7 +78,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // Da janela do X
     if (msg.kind === 'x-ready') {
       const managed = sender.tab?.id === state.xTabId && state.playId != null;
-      sendResponse({ managed, playId: state.playId });
+      sendResponse({ managed, playId: state.playId, label: state.label || '' });
+      return;
+    }
+    // Comandos do comando flutuante (anterior, seguinte, voltar ao Reel)
+    if (msg.kind === 'x-command' && sender.tab?.id === state.xTabId && msg.playId === state.playId) {
+      if (msg.cmd === 'reel') await focusReel(state);
+      else if (msg.cmd === 'next' || msg.cmd === 'prev') await toReel(state, { type: 'command', playId: msg.playId, cmd: msg.cmd });
       return;
     }
     if (msg.kind === 'x-event' && sender.tab?.id === state.xTabId && msg.playId === state.playId) {

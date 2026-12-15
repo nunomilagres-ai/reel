@@ -150,6 +150,12 @@ dados, não tema.
   (Chrome/Edge, computador): o leitor pede `play(url)` à extensão, que abre/navega
   a janela, deteta o evento `ended` do vídeo e avisa o Reel, que avança. Ponte:
   `src/lib/extension.js` ↔ `content-reel.js` ↔ `background.js` ↔ `content-x.js`.
+- A janela do X abre maximizada; `content-x.js` põe o `<video>` a `position: fixed`
+  sobre o ecrã todo (e retira `transform`/`filter` aos elementos à volta, que prendiam
+  o "fixo") e mostra o **comando flutuante** (shadow DOM) com anterior/pausa/seguinte/
+  som/voltar ao Reel. Os comandos viajam `content-x → background → content-reel →
+  Player` (`type: 'command'`). Quando o Reel volta a um vídeo normal, `stop` traz o
+  separador do Reel para a frente; no fim da coleção fecha a janela do X.
 - A sessão do X fica no browser do utilizador. **A extensão e o servidor nunca
   veem credenciais, cookies nem conteúdo da conta**; o fundo só abre URLs de
   publicações do X (`POST_URL` em `background.js`). Manter assim.

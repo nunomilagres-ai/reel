@@ -33,7 +33,7 @@ export function createBridge(onEvent) {
         post('ping');
       });
     },
-    play: (url, playId) => post('play', { url, playId }),
+    play: (url, playId, label) => post('play', { url, playId, label }),
     /** Deixar de ouvir a janela do X (sem a fechar). */
     stop: () => post('stop'),
     /** Fechar a janela do X. */
