@@ -9,7 +9,7 @@
 // descarregado nem guardado, e o endereço não fica na base de dados.
 
 const STATUS_RE =
-  /^(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web\/|i\/)?(?:[A-Za-z0-9_]{1,30}\/)?status(?:es)?\/(\d{5,25})(?:\/(?:video|photo)\/(\d))?/i;
+  /^(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\.com\/(?:i\/web\/|i\/)?(?:([A-Za-z0-9_]{1,30})\/)?status(?:es)?\/(\d{5,25})(?:\/(?:video|photo)\/(\d))?/i;
 
 /**
  * Extrai o id do post (e, se o link apontar para um vídeo concreto de um post
@@ -18,7 +18,7 @@ const STATUS_RE =
 export function parseXUrl(input) {
   const m = String(input || '').trim().match(STATUS_RE);
   if (!m) return null;
-  return { id: m[1], mediaIndex: m[2] ? Math.max(0, Number(m[2]) - 1) : 0 };
+  return { handle: m[1] || null, id: m[2], mediaIndex: m[3] ? Math.max(0, Number(m[3]) - 1) : 0 };
 }
 
 export function canonicalUrl(handle, id) {
@@ -71,7 +71,7 @@ export const REASONS = {
   invalid_url: 'Não é um link de um post do X.',
   missing: 'O post não existe ou foi apagado.',
   unavailable: 'O post não está disponível publicamente (foi removido ou a conta já não existe).',
-  login_required: 'Este post exige sessão iniciada no X (conteúdo sensível, conta protegida ou restrição de idade ou região), por isso não pode tocar sozinho aqui. Abre-o no X para o ver.',
+  login_required: 'Este post exige sessão iniciada no X (conteúdo sensível, conta protegida ou restrição de idade ou região). Toca na janela do X, com a extensão do Reel.',
   no_video: 'O post não tem vídeo.',
   no_stream: 'O X não disponibiliza este vídeo fora da página dele.',
   error: 'Não foi possível contactar o X agora. Tenta de novo daqui a pouco.',

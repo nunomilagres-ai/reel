@@ -13,8 +13,13 @@ test('reconhece os vários formatos de link do X', () => {
     `https://x.com/i/status/${id}`,
     `https://x.com/i/web/status/${id}`,
     `https://fxtwitter.com/alguem/status/${id}`,
-  ]) assert.deepEqual(parseXUrl(url), { id, mediaIndex: 0 }, url);
-  assert.deepEqual(parseXUrl(`https://x.com/a/status/${id}/video/2`), { id, mediaIndex: 1 });
+  ]) {
+    const r = parseXUrl(url);
+    assert.equal(r.id, id, url); assert.equal(r.mediaIndex, 0, url);
+  }
+  assert.equal(parseXUrl(`https://x.com/alguem/status/${id}`).handle, 'alguem');
+  assert.equal(parseXUrl(`https://x.com/i/status/${id}`).handle, null);
+  assert.deepEqual(parseXUrl(`https://x.com/a/status/${id}/video/2`), { handle: 'a', id, mediaIndex: 1 });
   assert.equal(parseXUrl('https://youtube.com/watch?v=abc'), null);
   assert.equal(parseXUrl('https://x.com/alguem'), null);
 });

@@ -139,3 +139,21 @@ dados, não tema.
   (`text-faint`) só em `placeholder:` e ícones decorativos, nunca em texto para ler.
 - Próximas fontes previstas: YouTube (IFrame Player API, evento `ENDED`; validar
   `status.embeddable`) e coleções mistas — cada fonte é um adaptador no leitor.
+
+### Publicações que exigem login no X (extensão)
+
+- O serviço público de incorporação só mostra o que um visitante anónimo vê. Posts
+  com conteúdo sensível, contas protegidas ou restrições devolvem um "tombstone":
+  o validador marca-os `login_required` e eles **entram na coleção com estado
+  `login`** (sem metadados — só o link e, se vier no link, a conta).
+- Esses posts tocam **numa janela do X, através da extensão** `extension/`
+  (Chrome/Edge, computador): o leitor pede `play(url)` à extensão, que abre/navega
+  a janela, deteta o evento `ended` do vídeo e avisa o Reel, que avança. Ponte:
+  `src/lib/extension.js` ↔ `content-reel.js` ↔ `background.js` ↔ `content-x.js`.
+- A sessão do X fica no browser do utilizador. **A extensão e o servidor nunca
+  veem credenciais, cookies nem conteúdo da conta**; o fundo só abre URLs de
+  publicações do X (`POST_URL` em `background.js`). Manter assim.
+- Quando mudar algo em `extension/`, correr `scripts/pack-extension.sh` para
+  atualizar `public/reel-extension.zip` (o `npm test` falha se esquecer). Se subir
+  a `version` do manifest, os utilizadores têm de voltar a carregar a pasta.
+- Sem extensão instalada o leitor mostra como instalar e deixa saltar; nunca bloqueia.

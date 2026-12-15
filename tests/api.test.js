@@ -107,3 +107,38 @@ test('não se mexe em coleções de outro utilizador', async () => {
   assert.equal((await call(items.onRequestPost, { params: { id: mine.id }, body: { urls: ['https://x.com/a/status/11001'] } })).status, 404);
   mockFetch(tweets);
 });
+
+test('posts que exigem login entram na coleção, marcados, e deixam de entrar como falhados', async () => {
+  const tomb = { __typename: 'TweetTombstone', tombstone: { text: { text: 'Esta publicação exige login.' } } };
+  const t = { ...tweets, 33001: tomb, 33002: tweetWithVideo('33002') };
+  mockFetch(t);
+  const id = (await call(collections.onRequestPost, { body: { name: 'Mista' } })).data.id;
+
+  const add = await call(items.onRequestPost, { params: { id }, body: { urls: [
+    'https://x.com/alguem/status/33001', 'https://x.com/a/status/33002', 'https://twitter.com/alguem/status/33001?s=20',
+  ] } });
+  const [login, ok, dup] = add.data.results;
+  assert.equal(login.added, true); assert.equal(login.restricted, true);
+  assert.equal(ok.added, true); assert.equal(ok.restricted, false);
+  assert.equal(dup.added, false); assert.equal(dup.duplicate, true);
+
+  let c = (await call(collection.onRequestGet, { params: { id } })).data;
+  const row = c.items.find(i => i.source_id === '33001');
+  assert.equal(row.status, 'login');
+  assert.equal(row.author_handle, 'alguem');
+  assert.equal(row.url, 'https://x.com/alguem/status/33001');
+
+  const list = (await call(collections.onRequestGet)).data.find(x => x.id === id);
+  assert.equal(list.count, 2);
+  assert.equal(list.playable, 2, 'os restritos contam como reproduzíveis (na janela do X)');
+  assert.equal(list.duration_ms, 42000, 'e não contam para a duração, que é desconhecida');
+
+  // Voltar a verificar: continua restrito (não passa a "falhado") e, se o X o
+  // tornar público, passa a normal.
+  c = (await call(revalidate.onRequestPost, { params: { id } })).data;
+  assert.equal(c.items.find(i => i.source_id === '33001').status, 'login');
+  t[33001] = tweetWithVideo('33001');
+  c = (await call(revalidate.onRequestPost, { params: { id } })).data;
+  assert.equal(c.items.find(i => i.source_id === '33001').status, 'ok');
+  mockFetch(tweets);
+});

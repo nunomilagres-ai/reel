@@ -7,7 +7,7 @@ export const onRequestGet = withUser(async ({ env, user }) => {
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.name, c.created_at, c.updated_at,
        COUNT(v.id) AS count,
-       SUM(CASE WHEN v.status = 'ok' THEN 1 ELSE 0 END) AS playable,
+       SUM(CASE WHEN v.status IN ('ok', 'login') THEN 1 ELSE 0 END) AS playable,
        SUM(CASE WHEN v.status = 'ok' THEN COALESCE(v.duration_ms, 0) ELSE 0 END) AS duration_ms,
        (SELECT v2.thumbnail_url FROM collection_items i2
           JOIN videos v2 ON v2.id = i2.video_id

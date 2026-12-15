@@ -16,6 +16,14 @@ página do próprio X.
 3. No byNuno Hub, confirmar que `https://reel.bynuno.com` é aceite como destino
    (`next`) do login com Google, tal como o LEGO.
 
+## Vídeos que exigem login no X
+
+Posts de conteúdo sensível ou de contas protegidas não se veem sem sessão iniciada.
+Entram na coleção com 🔒 e tocam numa janela do X, através da extensão em
+`extension/` (Chrome ou Edge, no computador). O Reel descarrega-a em
+`/reel-extension.zip`; as instruções de instalação estão em `extension/README.md`.
+Depois de mudar a extensão: `./scripts/pack-extension.sh`.
+
 ## Desenvolver
 
 ```bash

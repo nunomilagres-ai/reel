@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Reel para o X",
+  "version": "1.0.0",
+  "description": "Deixa o Reel tocar, uma a seguir à outra, as publicações do X que exigem sessão iniciada. Corre só no teu browser; não guarda nem envia nada.",
+  "minimum_chrome_version": "110",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://reel.bynuno.com/*", "http://localhost:5173/*"],
+      "js": ["content-reel.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["content-x.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

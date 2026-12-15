@@ -28,7 +28,8 @@ export default function Collection() {
   }
   if (!c) return null;
 
-  const playable = c.items.filter(v => v.status === 'ok');
+  const playable = c.items.filter(v => v.status === 'ok' || v.status === 'login');
+  const restricted = c.items.filter(v => v.status === 'login').length;
   const failed = c.items.length - playable.length;
   const total = playable.reduce((s, v) => s + (v.duration_ms || 0), 0);
 
@@ -91,6 +92,7 @@ export default function Collection() {
         <p className="text-muted text-sm mt-1">
           {plural(playable.length, 'vídeo', 'vídeos')}
           {total > 0 && ` · ${formatTotal(total)}`}
+          {restricted > 0 && <span> · 🔒 {restricted} exigem login no X</span>}
           {failed > 0 && <span className="text-danger"> · {failed} não {failed === 1 ? 'funciona' : 'funcionam'}</span>}
         </p>
 
@@ -220,11 +222,12 @@ function ValidationResults({ results, onDismiss }) {
         {results.map((r, i) => (
           <li key={i} className={`flex items-start gap-2 text-sm rounded-lg px-3 py-2 border ${
             r.added ? 'bg-ok-soft border-ok-line' : r.duplicate ? 'bg-surface-2 border-line' : 'bg-danger-soft border-danger-line'}`}>
-            <span aria-hidden="true">{r.added ? '✅' : r.duplicate ? '↺' : '❌'}</span>
+            <span aria-hidden="true">{r.restricted ? '🔒' : r.added ? '✅' : r.duplicate ? '↺' : '❌'}</span>
             <div className="min-w-0">
               <p className="text-ink truncate">
                 {r.meta?.author_name ? `${r.meta.author_name} — ${r.meta.text || 'vídeo'}` : r.input}
               </p>
+              {r.restricted && <p className="text-muted">Entrou na coleção: exige login no X, toca na janela do X com a extensão.</p>}
               {!r.added && <p className={r.duplicate ? 'text-muted' : 'text-danger'}>{r.reason}</p>}
               {!r.added && !r.duplicate && r.post_url && (
                 <a href={r.post_url} target="_blank" rel="noreferrer"
@@ -249,6 +252,7 @@ function ItemList({ items, collectionId, onMove, onRemove }) {
     <ol className="flex flex-col gap-2">
       {items.map((v, i) => {
         const ok = v.status === 'ok';
+        const login = v.status === 'login';
         return (
           <li key={v.item_id}
             draggable
@@ -263,12 +267,13 @@ function ItemList({ items, collectionId, onMove, onRemove }) {
               <GripIcon size={16} />
             </span>
 
-            <button disabled={!ok} onClick={() => navigate(`/c/${collectionId}/play?start=${v.item_id}`)}
+            <button disabled={!ok && !login} onClick={() => navigate(`/c/${collectionId}/play?start=${v.item_id}`)}
               aria-label="Reproduzir a partir daqui"
               className="relative w-24 sm:w-36 aspect-video rounded-lg overflow-hidden bg-surface-2 shrink-0 disabled:cursor-not-allowed">
+              {login && <span className="absolute inset-0 flex items-center justify-center text-2xl" aria-hidden="true">🔒</span>}
               {v.thumbnail_url && <img src={v.thumbnail_url} alt="" loading="lazy"
                 className={`w-full h-full object-cover ${ok ? '' : 'opacity-40 grayscale'}`} />}
-              {ok && (
+              {(ok || login) && (
                 <span className="absolute inset-0 flex items-center justify-center bg-stage-scrim text-stage-ink opacity-0 group-hover:opacity-100 transition-opacity">
                   <PlayIcon size={22} />
                 </span>
@@ -282,11 +287,12 @@ function ItemList({ items, collectionId, onMove, onRemove }) {
 
             <div className="min-w-0 flex-1">
               <p className="text-ink text-sm font-medium truncate">
-                {v.author_name || 'Post do X'}
+                {v.author_name || (v.author_handle ? '' : 'Post do X')}
                 {v.author_handle && <span className="text-muted font-normal"> @{v.author_handle}</span>}
               </p>
               {v.text && <p className="text-muted text-sm line-clamp-2">{v.text}</p>}
-              {!ok && <p className="text-danger text-xs mt-1">❌ {v.status_reason || 'Este vídeo deixou de funcionar.'}</p>}
+              {login && <p className="text-muted text-xs mt-1">🔒 Exige login no X: toca na janela do X, com a extensão do Reel.</p>}
+              {!ok && !login && <p className="text-danger text-xs mt-1">❌ {v.status_reason || 'Este vídeo deixou de funcionar.'}</p>}
             </div>
 
             <div className="flex items-center gap-0.5 shrink-0">

@@ -1,9 +1,10 @@
 // POST /api/collections/:id/items { urls: string[] }
-// Valida cada link e adiciona à coleção só os que vão funcionar. Devolve, para
-// cada link, o que aconteceu — os que falham ficam de fora, com o motivo.
+// Valida cada link e adiciona à coleção os que vão funcionar. Os posts que
+// exigem login entram marcados (tocam na janela do X, com a extensão). Devolve,
+// para cada link, o que aconteceu — os que falham ficam de fora, com o motivo.
 import { withUser, json, notFound, badRequest, readJson } from '../../../../_lib/auth.js';
 import { mapLimit, newId, now } from '../../../../_lib/db.js';
-import { checkLink, upsertVideo } from '../../../../_lib/videos.js';
+import { checkLink, upsertRestricted, upsertVideo } from '../../../../_lib/videos.js';
 import { loadCollection, splitUrls } from '../../../../_lib/collections.js';
 
 export const onRequestPost = withUser(async ({ request, env, user, params }) => {
@@ -26,9 +27,12 @@ export const onRequestPost = withUser(async ({ request, env, user, params }) => 
   const results = [];
   const seen = new Set();
   for (const check of checks) {
-    if (!check.ok) { results.push({ ...check, added: false }); continue; }
+    const restricted = !check.ok && check.code === 'login_required';
+    if (!check.ok && !restricted) { results.push({ ...check, added: false }); continue; }
 
-    const videoId = await upsertVideo(env.DB, user.id, check);
+    const videoId = restricted
+      ? await upsertRestricted(env.DB, user.id, check)
+      : await upsertVideo(env.DB, user.id, check);
     const already = seen.has(videoId) || await env.DB.prepare(
       'SELECT 1 FROM collection_items WHERE collection_id = ? AND video_id = ?'
     ).bind(c.id, videoId).first();
@@ -41,7 +45,7 @@ export const onRequestPost = withUser(async ({ request, env, user, params }) => 
     await env.DB.prepare(
       'INSERT INTO collection_items (id, collection_id, video_id, position, added_at) VALUES (?, ?, ?, ?, ?)'
     ).bind(newId(), c.id, videoId, position++, now()).run();
-    results.push({ ...check, added: true, video_id: videoId });
+    results.push({ ...check, added: true, restricted, video_id: videoId });
   }
 
   await env.DB.prepare('UPDATE collections SET updated_at = ? WHERE id = ?').bind(now(), c.id).run();

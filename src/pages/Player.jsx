@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
+import { createBridge, EXTENSION_URL } from '../lib/extension';
 import {
   BackIcon, CloseIcon, ExpandIcon, ExternalIcon, ListIcon, MuteIcon, NextIcon, PauseIcon, PlayIcon,
   PrevIcon, RepeatIcon, ShrinkIcon, VolumeIcon,
@@ -55,6 +56,8 @@ export default function Player() {
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Publicação que exige login: toca na janela do X, através da extensão.
+  const [ext, setExt] = useState(null); // { i, phase, duration }
 
   const stageRef = useRef(null);
   const videoRefs = [useRef(null), useRef(null)];
@@ -71,12 +74,16 @@ export default function Player() {
     pos: 0,
     repeat: false,
     muted: readMuted(),
+    extActive: false,
   });
+  const bridge = useRef(null);
+  const playIdRef = useRef(0);
+  const advanceRef = useRef(() => {});
 
   // ── Carregar a coleção e montar a fila ────────────────────────────────────
   useEffect(() => {
     api.collection(id).then(c => {
-      let items = c.items.filter(v => v.status === 'ok');
+      let items = c.items.filter(v => v.status === 'ok' || v.status === 'login');
       const startId = search.get('start');
       if (search.get('shuffle')) {
         items = shuffled(items);
@@ -107,6 +114,17 @@ export default function Player() {
     meta.content = 'no-referrer';
     document.head.appendChild(meta);
     return () => meta.remove();
+  }, []);
+
+  // Ponte com a extensão: ouve o estado da janela do X.
+  useEffect(() => {
+    const b = createBridge((ev) => {
+      if (ev.type !== 'state' || ev.playId !== playIdRef.current) return;
+      if (ev.state === 'ended') { eng.current.failures = 0; advanceRef.current(); return; }
+      setExt(x => x && { ...x, phase: ev.state, duration: ev.duration ?? x.duration });
+    });
+    bridge.current = b;
+    return () => { b.close(); b.dispose(); };
   }, []);
 
   const noticeTimer = useRef(null);
@@ -165,6 +183,7 @@ export default function Player() {
     const n = nextIndex(i);
     const slot = 1 - e.active;
     if (n === null || n === i) return;
+    if (e.queue[n].status === 'login') return;
     if (e.slots[slot]?.i === n) return;
     loadInto(slot, n);
   }, [loadInto, nextIndex]);
@@ -179,6 +198,30 @@ export default function Player() {
     setEnded(false);
     setBuffering(true);
     setProgress({ t: 0, d: (e.queue[i].duration_ms || 0) / 1000 });
+
+    if (e.queue[i].status === 'login') {
+      // Não há vídeo para o leitor: toca na janela do X, com a extensão.
+      videoRefs[e.active].current?.pause();
+      e.extActive = true;
+      setPlaying(false);
+      setBuffering(false);
+      setNeedsTap(false);
+      const playId = ++playIdRef.current;
+      const ready = await bridge.current.ping();
+      if (token !== e.goToken) return;
+      if (!ready) { setExt({ i, phase: 'noext' }); return; }
+      setExt({ i, phase: 'opening' });
+      bridge.current.play(e.queue[i].url, playId);
+      preloadAfter(i);
+      return;
+    }
+    if (e.extActive) {
+      // Voltou a um vídeo normal: a janela do X fica quieta e deixamos de a ouvir.
+      e.extActive = false;
+      playIdRef.current++;
+      bridge.current?.stop();
+      setExt(null);
+    }
 
     let slot = e.slots.findIndex(s => s?.i === i);
     if (slot === -1) {
@@ -227,9 +270,11 @@ export default function Player() {
     goTo(n);
   }, [goTo, nextIndex]);
 
+  advanceRef.current = advance;
+
   const back = useCallback(() => {
     const e = eng.current;
-    const el = videoRefs[e.active].current;
+    const el = e.extActive ? null : videoRefs[e.active].current;
     if (el && el.currentTime > 3) { el.currentTime = 0; return; }
     if (e.pos > 0) goTo(e.pos - 1);
     else if (e.repeat) goTo(e.queue.length - 1);
@@ -296,7 +341,7 @@ export default function Player() {
   // ── Controlos ─────────────────────────────────────────────────────────────
   const togglePlay = useCallback(() => {
     const el = videoRefs[eng.current.active].current;
-    if (!el) return;
+    if (!el || eng.current.extActive) return;
     if (ended) { setEnded(false); goTo(0); return; }
     if (el.paused) el.play().then(() => setNeedsTap(false)).catch(() => {});
     else el.pause();
@@ -409,10 +454,16 @@ export default function Player() {
         <video key={slot} ref={videoRefs[slot]} playsInline preload="auto" {...handlers(slot)}
           onClick={togglePlay}
           className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-200 ${
-            active === slot ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`} />
+            active === slot && !ext ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'}`} />
       ))}
 
-      {buffering && !needsTap && !ended && (
+      {ext && !ended && (
+        <ExtPanel ext={ext} item={queue?.[ext.i]}
+          onSkip={() => { eng.current.failures = 0; advance(); }}
+          onRetry={() => goTo(eng.current.pos)} />
+      )}
+
+      {buffering && !needsTap && !ended && !ext && (
         <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
           <div className="w-10 h-10 rounded-full border-2 border-stage-btn border-t-stage-ink animate-spin" />
         </div>
@@ -467,7 +518,8 @@ export default function Player() {
           <div className="flex items-end justify-between gap-3 mb-3">
             <div className="min-w-0">
               <p className="font-semibold truncate">
-                {current.author_name}
+                {current.status === 'login' && '🔒 '}
+                {current.author_name || (current.author_handle ? '' : 'Post do X')}
                 {current.author_handle && <span className="text-stage-ink-2 font-normal"> @{current.author_handle}</span>}
               </p>
               {current.text && <p className="text-stage-ink-2 text-sm line-clamp-2 max-w-2xl">{current.text}</p>}
@@ -488,8 +540,8 @@ export default function Player() {
 
         <div className="flex items-center gap-1 mt-1">
           <button onClick={back} aria-label="Anterior" className={btn}><PrevIcon /></button>
-          <button onClick={togglePlay} aria-label={playing ? 'Pausa' : 'Reproduzir'}
-            className="w-12 h-12 rounded-full flex items-center justify-center bg-stage-ink text-stage hover:opacity-90">
+          <button onClick={togglePlay} disabled={!!ext} aria-label={playing ? 'Pausa' : 'Reproduzir'}
+            className="disabled:opacity-40 w-12 h-12 rounded-full flex items-center justify-center bg-stage-ink text-stage hover:opacity-90">
             {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
           </button>
           <button onClick={advance} aria-label="Seguinte" className={btn}><NextIcon /></button>
@@ -529,7 +581,9 @@ export default function Player() {
                     {v.thumbnail_url && <img src={v.thumbnail_url} alt="" className="w-full h-full object-cover" loading="lazy" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm truncate">{v.author_name}</span>
+                    <span className="block text-sm truncate">
+                      {v.status === 'login' && '🔒 '}{v.author_name || (v.author_handle ? `@${v.author_handle}` : 'Post do X')}
+                    </span>
                     <span className="block text-xs text-stage-ink-2 truncate">{v.text || formatDuration(v.duration_ms)}</span>
                   </span>
                 </button>
@@ -538,6 +592,64 @@ export default function Player() {
           </ol>
         </aside>
       )}
+    </div>
+  );
+}
+
+const EXT_TEXT = {
+  opening: ['A abrir a janela do X…', 'Fica atento à janela que se abriu.'],
+  waiting: ['À espera do vídeo na janela do X', 'Se o X pedir login, inicia sessão (só é preciso uma vez). Se pedir para ver conteúdo sensível, carrega em "Ver".'],
+  playing: ['A tocar na janela do X', 'O Reel passa ao seguinte quando o vídeo acabar.'],
+  muted:   ['A tocar sem som', 'Carrega no ícone do som na janela do X. O browser não deixa ligar o som sozinho.'],
+  closed:  ['A janela do X foi fechada', 'Reabre-a para continuar, ou salta este vídeo.'],
+  reload:  ['A extensão foi atualizada', 'Recarrega esta página (F5) e volta a reproduzir.'],
+};
+
+function ExtPanel({ ext, item, onSkip, onRetry }) {
+  const who = item?.author_handle ? `@${item.author_handle}` : 'Publicação do X';
+  const btn = 'px-5 py-2.5 rounded-full text-sm font-medium bg-stage-btn hover:bg-stage-btn-hover';
+
+  if (ext.phase === 'noext') {
+    return (
+      <div className="absolute inset-0 z-20 flex items-center justify-center p-6">
+        <div className="max-w-md text-center">
+          <p className="text-xl font-semibold mb-2">🔒 Este vídeo exige login no X</p>
+          <p className="text-stage-ink-2 text-sm mb-5">
+            O X só o mostra a quem tem sessão iniciada. Para o Reel o tocar a seguir aos outros,
+            instala a extensão do Reel no Chrome ou no Edge (computador), recarrega esta página
+            e volta a reproduzir.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <a href={EXTENSION_URL} download
+              className="px-5 py-2.5 rounded-full bg-accent-solid hover:bg-accent-solid-hover text-on-accent text-sm font-semibold">
+              Descarregar a extensão
+            </a>
+            <button onClick={onRetry} className={btn}>Já instalei</button>
+            <button onClick={onSkip} className={btn}>Saltar</button>
+          </div>
+          <p className="text-stage-ink-2 text-xs mt-4">
+            Instalação: abre chrome://extensions, liga o "Modo de programador", arrasta lá a pasta
+            descomprimida (ou "Carregar sem compactação"). Depois recarrega o Reel.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const [title, hint] = EXT_TEXT[ext.phase] || EXT_TEXT.opening;
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
+      <div className="max-w-md text-center pointer-events-auto">
+        <p className="text-stage-ink-2 text-xs uppercase tracking-wide mb-2">🔒 {who}</p>
+        <p className="text-xl font-semibold mb-2">{title}</p>
+        <p className="text-stage-ink-2 text-sm mb-5">{hint}</p>
+        <div className="flex justify-center gap-3">
+          {['closed', 'waiting'].includes(ext.phase) && (
+            <button onClick={onRetry} className={btn}>Reabrir a janela</button>
+          )}
+          {['waiting', 'closed', 'muted'].includes(ext.phase) && <button onClick={onSkip} className={btn}>Saltar</button>}
+        </div>
+      </div>
     </div>
   );
 }
