@@ -70,7 +70,8 @@ function cleanText(text) {
 export const REASONS = {
   invalid_url: 'Não é um link de um post do X.',
   missing: 'O post não existe ou foi apagado.',
-  unavailable: 'O post não está disponível publicamente (conta privada, conteúdo restrito ou removido).',
+  unavailable: 'O post não está disponível publicamente (foi removido ou a conta já não existe).',
+  login_required: 'Este post exige sessão iniciada no X (conteúdo sensível, conta protegida ou restrição de idade ou região), por isso não pode tocar sozinho aqui. Abre-o no X para o ver.',
   no_video: 'O post não tem vídeo.',
   no_stream: 'O X não disponibiliza este vídeo fora da página dele.',
   error: 'Não foi possível contactar o X agora. Tenta de novo daqui a pouco.',
@@ -91,8 +92,7 @@ export async function inspectPost(id, mediaIndex = 0) {
 
   const tweet = res.data;
   if (tweet.__typename === 'TweetTombstone' || tweet.tombstone) {
-    const text = tweet.tombstone?.text?.text;
-    return { ok: false, code: 'unavailable', reason: text || REASONS.unavailable, transient: false };
+    return fail('login_required');
   }
 
   // Se o post não tem vídeo mas cita um post que tem, usa esse.

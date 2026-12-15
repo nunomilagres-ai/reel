@@ -44,7 +44,7 @@ test('post apagado, privado, sem vídeo, citação e X em baixo', async () => {
   });
   assert.equal((await inspectPost('404')).code, 'missing');
   const t = await inspectPost('tomb');
-  assert.equal(t.code, 'unavailable'); assert.equal(t.reason, 'Conta protegida.');
+  assert.equal(t.code, 'login_required'); assert.match(t.reason, /sessão iniciada no X/);
   assert.equal((await inspectPost('novid')).code, 'no_video');
   const q = await inspectPost('quote');
   assert.equal(q.ok, true); assert.equal(q.meta.author_handle, 'autor');

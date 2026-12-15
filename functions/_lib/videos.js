@@ -16,7 +16,7 @@ export async function checkLink(input) {
   const result = await inspectPost(parsed.id, parsed.mediaIndex);
   // Os endereços de streaming não saem daqui: o validador só diz se funciona.
   const { streams: _streams, ...rest } = result;
-  return { input: url, source: 'x', ...parsed, ...rest };
+  return { input: url, source: 'x', ...parsed, ...rest, post_url: canonicalUrl(null, parsed.id) };
 }
 
 /** Grava (ou atualiza) o vídeo de um link já validado com sucesso. */

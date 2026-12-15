@@ -226,6 +226,12 @@ function ValidationResults({ results, onDismiss }) {
                 {r.meta?.author_name ? `${r.meta.author_name} — ${r.meta.text || 'vídeo'}` : r.input}
               </p>
               {!r.added && <p className={r.duplicate ? 'text-muted' : 'text-danger'}>{r.reason}</p>}
+              {!r.added && !r.duplicate && r.post_url && (
+                <a href={r.post_url} target="_blank" rel="noreferrer"
+                  className="inline-flex items-center gap-1 mt-1 text-accent hover:underline">
+                  Abrir no X <ExternalIcon size={13} />
+                </a>
+              )}
             </div>
           </li>
         ))}
@@ -285,7 +291,7 @@ function ItemList({ items, collectionId, onMove, onRemove }) {
 
             <div className="flex items-center gap-0.5 shrink-0">
               <a href={v.url} target="_blank" rel="noreferrer" aria-label="Abrir o post no X"
-                className="hidden sm:block p-2 rounded-lg text-muted hover:text-ink hover:bg-surface-2"><ExternalIcon size={16} /></a>
+                className={`${ok ? 'hidden sm:block' : ''} p-1.5 sm:p-2 rounded-lg text-muted hover:text-ink hover:bg-surface-2`}><ExternalIcon size={16} /></a>
               <button onClick={() => onMove(i, i - 1)} disabled={i === 0} aria-label="Subir"
                 className="p-1.5 sm:p-2 rounded-lg text-muted hover:text-ink hover:bg-surface-2 disabled:opacity-30"><UpIcon size={16} /></button>
               <button onClick={() => onMove(i, i + 1)} disabled={i === items.length - 1} aria-label="Descer"
