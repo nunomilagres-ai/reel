@@ -98,6 +98,17 @@ export default function Player() {
 
   useEffect(() => { eng.current.repeat = repeat; }, [repeat]);
 
+  // O servidor de vídeos do X pode recusar pedidos que digam vir de outro site.
+  // Enquanto o leitor está aberto, o browser deixa de enviar o endereço de
+  // origem (Referer) — só nesta página, para não afetar o resto da app.
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'referrer';
+    meta.content = 'no-referrer';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
+
   const noticeTimer = useRef(null);
   const flash = useCallback((msg) => {
     setNotice(msg);
@@ -258,11 +269,13 @@ export default function Player() {
         if (slot === e.active) el.play().catch(() => {});
         return;
       }
+      const code = el.error?.code;
+      console.warn('Reel: vídeo falhou', { code, message: el.error?.message, src: el.currentSrc?.split('?')[0] });
       e.slots[slot] = null;
       e.cache.delete(e.queue[s.i]?.id);
       if (slot !== e.active) return;
       e.failures++;
-      flash('Vídeo saltado: o X não o deixou reproduzir.');
+      flash(`Vídeo saltado: o X não o deixou reproduzir${code ? ` (erro ${code})` : ''}.`);
       if (e.failures >= e.queue.length) { setEnded(true); return; }
       advance();
     },
